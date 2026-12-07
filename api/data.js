@@ -1,7 +1,16 @@
-import { put, list, head } from "@vercel/blob";
+import { put, list } from "@vercel/blob";
+
+// VISSZAÁLLÍTOTT, EGYSZERŰ VERZIÓ
+// Csak a Store ID-t használja - token NEM kell.
+// A Vercel a deploy-olt Function-ben automatikusan ad OIDC tokent,
+// ha a Blob Store össze van kötve a projekttel.
+// Environment Variables-ben elég ez a kettő:
+// - FRIAS_DB_STORE_ID (kötelező)
+// - FRIAS_DB_WEBHOOK_PUBLIC_KEY (a Blob webhook-hoz, olvasáshoz nem kell)
 
 const DEFAULT = { columns: ["Név", "Telefon", "Státusz"], rows: [] };
 const PATH = "frias-fsdb.json";
+const STORE_ID = process.env.FRIAS_DB_STORE_ID;
 
 function cors(res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -12,13 +21,20 @@ function cors(res) {
 export default async function handler(req, res) {
   cors(res);
   if (req.method === "OPTIONS") return res.status(204).end();
+
+  if (!STORE_ID) {
+    return res.status(500).json({
+      error: "BLOB_NOT_CONFIGURED",
+      hint: "FRIAS_DB_STORE_ID hiányzik. Vercel > frias-secured-database > Settings > Environment Variables-ben kell lennie.",
+      hasStoreId: false,
+    });
+  }
+
   try {
     if (req.method === "GET") {
-      // Find the latest blob file
-      const { blobs } = await list({ prefix: "frias-fsdb" });
+      const { blobs } = await list({ prefix: "frias-fsdb", storeId: STORE_ID });
       if (!blobs.length) return res.status(200).json(DEFAULT);
-      const url = blobs[0].url;
-      const r = await fetch(url, { cache: "no-store" });
+      const r = await fetch(blobs[0].url, { cache: "no-store" });
       if (!r.ok) return res.status(200).json(DEFAULT);
       return res.status(200).json(await r.json());
     }
@@ -32,6 +48,7 @@ export default async function handler(req, res) {
         contentType: "application/json",
         addRandomSuffix: false,
         allowOverwrite: true,
+        storeId: STORE_ID,
       });
       return res.status(200).json({ ok: true });
     }
@@ -39,7 +56,8 @@ export default async function handler(req, res) {
   } catch (e) {
     return res.status(500).json({
       error: String(e?.message || e),
-      hint: "BLOB_NOT_CONFIGURED? Create a Blob Store in Vercel Dashboard > Storage > Blob, Connect it to this project, then Redeploy."
+      hint: "Ha ez 'token' hibát ír, akkor a Blob Store nincs rendesen összekötve. Storage > Blob Store > Connected Projects > frias-secured-database kell legyen, utána Redeploy.",
+      hasStoreId: true,
     });
   }
 }
