@@ -1,15 +1,14 @@
 import { put, list } from "@vercel/blob";
 
-// VISSZAÁLLÍTOTT, EGYSZERŰ VERZIÓ
-// Csak a Store ID-t használja - token NEM kell.
-// A Vercel a deploy-olt Function-ben automatikusan ad OIDC tokent,
-// ha a Blob Store össze van kötve a projekttel.
-// Environment Variables-ben elég ez a kettő:
-// - FRIAS_DB_STORE_ID (kötelező)
-// - FRIAS_DB_WEBHOOK_PUBLIC_KEY (a Blob webhook-hoz, olvasáshoz nem kell)
+// VÉGLEGES VERZIÓ - FRIAS_DB token + Store ID
+// Environment Variables (frias-secured-database projekt):
+// - FRIAS_DB_STORE_ID
+// - FRIAS_DB_READ_WRITE_TOKEN  <- ezt most hoztad létre a Blob Store-ban
+// - FRIAS_DB_WEBHOOK_PUBLIC_KEY (webhook-hoz, nem kell az olvasáshoz)
 
 const DEFAULT = { columns: ["Név", "Telefon", "Státusz"], rows: [] };
 const PATH = "frias-fsdb.json";
+const TOKEN = process.env.FRIAS_DB_READ_WRITE_TOKEN || process.env.BLOB_READ_WRITE_TOKEN;
 const STORE_ID = process.env.FRIAS_DB_STORE_ID;
 
 function cors(res) {
@@ -22,17 +21,20 @@ export default async function handler(req, res) {
   cors(res);
   if (req.method === "OPTIONS") return res.status(204).end();
 
-  if (!STORE_ID) {
+  if (!TOKEN) {
     return res.status(500).json({
-      error: "BLOB_NOT_CONFIGURED",
-      hint: "FRIAS_DB_STORE_ID hiányzik. Vercel > frias-secured-database > Settings > Environment Variables-ben kell lennie.",
-      hasStoreId: false,
+      error: "FRIAS_DB_READ_WRITE_TOKEN hiányzik",
+      hint: "Másold be a Blob Store-ban létrehozott tokent: Vercel > frias-secured-database > Settings > Environment Variables > Add New > Key: FRIAS_DB_READ_WRITE_TOKEN, utána Redeploy.",
+      hasToken: false, hasStoreId: !!STORE_ID,
     });
   }
 
+  const opts = { token: TOKEN };
+  if (STORE_ID) opts.storeId = STORE_ID;
+
   try {
     if (req.method === "GET") {
-      const { blobs } = await list({ prefix: "frias-fsdb", storeId: STORE_ID });
+      const { blobs } = await list({ prefix: "frias-fsdb", ...opts });
       if (!blobs.length) return res.status(200).json(DEFAULT);
       const r = await fetch(blobs[0].url, { cache: "no-store" });
       if (!r.ok) return res.status(200).json(DEFAULT);
@@ -48,16 +50,12 @@ export default async function handler(req, res) {
         contentType: "application/json",
         addRandomSuffix: false,
         allowOverwrite: true,
-        storeId: STORE_ID,
+        ...opts,
       });
       return res.status(200).json({ ok: true });
     }
     return res.status(405).json({ error: "Method not allowed" });
   } catch (e) {
-    return res.status(500).json({
-      error: String(e?.message || e),
-      hint: "Ha ez 'token' hibát ír, akkor a Blob Store nincs rendesen összekötve. Storage > Blob Store > Connected Projects > frias-secured-database kell legyen, utána Redeploy.",
-      hasStoreId: true,
-    });
+    return res.status(500).json({ error: String(e?.message || e), hasToken: true, hasStoreId: !!STORE_ID });
   }
 }
