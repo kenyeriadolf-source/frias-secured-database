@@ -12,14 +12,25 @@ main{padding:18px 22px;max-width:1200px;margin:0 auto}.card{background:#111a26;b
 .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1px solid #1e2a38;padding:9px;text-align:left}th{color:#9fb3c8;font-size:13px;text-transform:uppercase}
 td input{background:#0b0f14;padding:6px}.badge{background:#132e24;color:#6fe3ae;padding:4px 10px;border-radius:999px;font-size:12px}.badge.guest{background:#2a2a12;color:#ffe08a}
-.tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}.tab{padding:12px 20px;border-radius:12px;border:1px solid #2a3d55;background:#111a26;cursor:pointer;font-weight:700;font-size:15px}.tab.active{background:#0f7a55;border-color:#0f7a55;color:#fff}.tab small{display:block;font-weight:400;font-size:12px;opacity:.8}
+.tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}.tab{padding:12px 20px;border-radius:12px;border:1px solid #2a3d55;background:#111a26;cursor:pointer;font-weight:700;font-size:15px}
+.tab.active{color:#fff}
+#tab-fsdb.active{background:#1a5fb4;border-color:#1a5fb4;box-shadow:0 0 0 2px rgba(26,95,180,.35)}
+#tab-db2.active{background:#0f7a55;border-color:#0f7a55;box-shadow:0 0 0 2px rgba(15,122,85,.35)}
+body[data-db="fsdb"] h1 span{color:#6aa8ff}
+body[data-db="db2"] h1 span{color:#4ade80}
+body[data-db="fsdb"] .tab.active{ }
+body[data-db="db2"] .primary{background:#0f7a55;border-color:#0f7a55}
+body[data-db="fsdb"] .primary{background:#1a5fb4;border-color:#1a5fb4}
+body[data-db="fsdb"] .badge{background:#16294a;color:#8ec1ff}
+body[data-db="db2"] .badge{background:#132e24;color:#6fe3ae}
+.tab small{display:block;font-weight:400;font-size:12px;opacity:.8}
 #pinScreen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
 .pinBox{background:#111a26;border:1px solid #1e2a38;border-radius:20px;padding:28px;width:100%;max-width:420px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 .pinDigits{display:flex;gap:8px;justify-content:center;margin:16px 0}.pinDigits div{width:40px;height:50px;border:1px solid #2a3d55;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;background:#0b0f14}
 .keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.keypad button{padding:14px;font-size:18px;border-radius:12px}
 #error{color:#ff7a8a;min-height:20px;margin-top:10px;font-size:14px}.hidden{display:none!important}.small{color:#9fb3c8;font-size:13px}
 @media(max-width:700px){.grid,.grid2{grid-template-columns:1fr}}
-</style></head><body>
+</style></head><body data-db="fsdb">
 <div id="pinScreen"><div class="pinBox"><div style="font-size:42px">🔒</div><h2>Frias <span style="color:#38d997">secured database</span></h2><p class="small">Írd be a PIN-kódot a belépéshez<br><b>Admin:</b> teljes jog &nbsp;•&nbsp; <b>Vendég:</b> csak hozzáadás, törlés nélkül</p>
 <div class="pinDigits" id="dots"><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div>
 <div class="keypad" id="keypad"></div><button onclick="clearPin()" style="margin-top:12px;width:100%">Törlés</button><div id="error"></div><p class="small">Billentyűzetről is beírhatod, Enter = belépés</p></div></div>
@@ -56,7 +67,7 @@ const kp=document.getElementById('keypad');
 ['1','2','3','4','5','6','7','8','9','C','0','⌫'].forEach(k=>{let b=document.createElement('button');b.textContent=k;b.onclick=()=>{if(k==='C')clearPin();else if(k==='⌫'){pin=pin.slice(0,-1);updateDots();}else press(k);};kp.appendChild(b);});
 document.addEventListener('keydown',e=>{if(!document.getElementById('pinScreen').classList.contains('hidden')){if(/^[0-9]$/.test(e.key))press(e.key);else if(e.key==='Backspace'){pin=pin.slice(0,-1);updateDots();}else if(e.key==='Enter')checkPin();}});
 if(role){document.getElementById('pinScreen').classList.add('hidden');document.getElementById('app').classList.remove('hidden');applyRole();}
-async function switchDb(db){currentDb=db;document.getElementById('tab-fsdb').className='tab'+(db==='fsdb'?' active':'');document.getElementById('tab-db2').className='tab'+(db==='db2'?' active':'');document.getElementById('search').value='';sortKey='';await refreshData();}
+async function switchDb(db){currentDb=db;document.body.dataset.db=db;document.getElementById('tab-fsdb').className='tab'+(db==='fsdb'?' active':'');document.getElementById('tab-db2').className='tab'+(db==='db2'?' active':'');document.getElementById('search').value='';sortKey='';await refreshData();}
 async function refreshData(){try{let res=await fetch('/api/data?db='+currentDb);if(!res.ok)throw new Error('no api');let j=await res.json();DBS[currentDb]={columns:j.columns||cur().columns,rows:j.rows||[]};}catch(e){try{let local=JSON.parse(localStorage.getItem('frias_db_'+currentDb)||'null');if(local){DBS[currentDb]=local;}}catch(_){}}
 render();}
 async function saveData(){localStorage.setItem('frias_db_'+currentDb,JSON.stringify(cur()));document.getElementById('saveMsg').textContent='Mentés...';try{let res=await fetch('/api/data?db='+currentDb,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cur())});document.getElementById('saveMsg').textContent=res.ok?'✅ Elmentve a közös tárhelyre — mások frissítés után látják.':'⚠️ Helyben elmentve.';}catch(e){document.getElementById('saveMsg').textContent='⚠️ Helyben elmentve.';}}
