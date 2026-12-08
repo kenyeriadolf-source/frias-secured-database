@@ -6,19 +6,18 @@
 header{padding:18px 22px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e2a38;background:#0f1620;flex-wrap:wrap;gap:10px}
 h1{margin:0;font-size:22px}h1 span{color:#38d997}
 button{background:#1c2b3d;color:#e8eef5;border:1px solid #2a3d55;padding:9px 14px;border-radius:10px;cursor:pointer;font-weight:600}
-button.primary{background:#0f7a55;border-color:#0f7a55}button.danger{background:#7a1f2b;border-color:#7a1f2b}
-button:disabled{opacity:.4;cursor:not-allowed}
+button.primary{background:#0f7a55;border-color:#0f7a55}button.danger{background:#7a1f2b;border-color:#7a1f2b}button:disabled{opacity:.4;cursor:not-allowed}
 input,select{background:#121c28;color:#e8eef5;border:1px solid #2a3d55;border-radius:10px;padding:9px 11px;width:100%}
 main{padding:18px 22px;max-width:1200px;margin:0 auto}.card{background:#111a26;border:1px solid #1e2a38;border-radius:16px;padding:16px;margin-bottom:16px}
 .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1px solid #1e2a38;padding:9px;text-align:left}th{color:#9fb3c8;font-size:13px;text-transform:uppercase}
 td input{background:#0b0f14;padding:6px}.badge{background:#132e24;color:#6fe3ae;padding:4px 10px;border-radius:999px;font-size:12px}.badge.guest{background:#2a2a12;color:#ffe08a}
+.tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}.tab{padding:12px 20px;border-radius:12px;border:1px solid #2a3d55;background:#111a26;cursor:pointer;font-weight:700;font-size:15px}.tab.active{background:#0f7a55;border-color:#0f7a55;color:#fff}.tab small{display:block;font-weight:400;font-size:12px;opacity:.8}
 #pinScreen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
 .pinBox{background:#111a26;border:1px solid #1e2a38;border-radius:20px;padding:28px;width:100%;max-width:420px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 .pinDigits{display:flex;gap:8px;justify-content:center;margin:16px 0}.pinDigits div{width:40px;height:50px;border:1px solid #2a3d55;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;background:#0b0f14}
 .keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.keypad button{padding:14px;font-size:18px;border-radius:12px}
 #error{color:#ff7a8a;min-height:20px;margin-top:10px;font-size:14px}.hidden{display:none!important}.small{color:#9fb3c8;font-size:13px}
-#status{font-size:13px;color:#9fb3c8}
 @media(max-width:700px){.grid,.grid2{grid-template-columns:1fr}}
 </style></head><body>
 <div id="pinScreen"><div class="pinBox"><div style="font-size:42px">🔒</div><h2>Frias <span style="color:#38d997">secured database</span></h2><p class="small">Írd be a PIN-kódot a belépéshez<br><b>Admin:</b> teljes jog &nbsp;•&nbsp; <b>Vendég:</b> csak hozzáadás, törlés nélkül</p>
@@ -27,14 +26,25 @@ td input{background:#0b0f14;padding:6px}.badge{background:#132e24;color:#6fe3ae;
 
 <div id="app" class="hidden"><header><h1>Frias <span>secured database</span></h1><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="badge" id="roleBadge">Admin</span><span class="badge" id="countBadge">0 sor</span><span id="status" style="display:none"></span><button onclick="lockApp()">🔒 Zárolás</button></div></header>
 <main>
+<div class="tabs">
+<button class="tab active" id="tab-fsdb" onclick="switchDb('fsdb')">📋 Adatbázis 1<small>Név • Telefon • Státusz</small></button>
+<button class="tab" id="tab-db2" onclick="switchDb('db2')">🚗 Adatbázis 2<small>Név • Telefon • Rendszám • Szervezet</small></button>
+</div>
+
 <div class="card"><div class="grid"><div><label>Keresés</label><input id="search" placeholder="Keresés..." oninput="render()"></div><div><label>Rendezés</label><select id="sortCol" onchange="render()"></select></div><div><label>Új oszlop <span class="small">(csak Admin)</span></label><div style="display:flex;gap:6px"><input id="newCol" placeholder="Oszlop neve"><button class="adminOnly" onclick="addColumn()">+ Hozzáad</button></div></div></div></div>
 <div class="card"><h3 style="margin-top:0">➕ Új sor hozzáadása <span class="small">— Admin és Vendég is tud</span></h3><div id="newRowForm" class="grid2"></div><button class="primary" style="margin-top:12px" onclick="addRow()">Sor hozzáadása és mentése</button><p class="small" id="saveMsg"></p></div>
-<div class="card"><h3 style="margin-top:0">📋 Adatok</h3><div style="overflow-x:auto"><table><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table></div><p class="small" id="emptyMsg">Még nincs adat. Adj hozzá egy sort fent!</p></div>
+<div class="card"><h3 style="margin-top:0">📋 Adatok</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="primary" onclick="refreshData()">🔄 Frissítés</button><button onclick="exportCSV()">⬇ Export CSV</button><button class="danger adminOnly" onclick="clearAll()">Összes törlése (csak Admin)</button></div><div style="overflow-x:auto"><table><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table></div><p class="small" id="emptyMsg">Még nincs adat. Adj hozzá egy sort fent!</p></div>
 </main></div>
 <script>
 const ADMIN_PIN="55282000", GUEST_PIN="55282980";
 let role=sessionStorage.getItem('frias_role')||null;
-let pin=""; let columns=["Név","Telefon","Státusz"]; let rows=[]; let sortKey=""; let sortDir=1;
+let pin=""; let sortKey=""; let sortDir=1;
+let currentDb='fsdb';
+let DBS={
+  fsdb:{columns:["Név","Telefon","Státusz"],rows:[]},
+  db2:{columns:["Név","Telefon","Rendszám","Szervezet"],rows:[]}
+};
+function cur(){return DBS[currentDb];}
 function updateDots(){document.querySelectorAll('#dots div').forEach((d,i)=>d.textContent=i<pin.length?'●':'');}
 function clearPin(){pin="";updateDots();document.getElementById('error').textContent="";}
 function press(n){if(pin.length>=8)return;pin+=n;updateDots();if(pin.length===8)checkPin();}
@@ -46,21 +56,21 @@ const kp=document.getElementById('keypad');
 ['1','2','3','4','5','6','7','8','9','C','0','⌫'].forEach(k=>{let b=document.createElement('button');b.textContent=k;b.onclick=()=>{if(k==='C')clearPin();else if(k==='⌫'){pin=pin.slice(0,-1);updateDots();}else press(k);};kp.appendChild(b);});
 document.addEventListener('keydown',e=>{if(!document.getElementById('pinScreen').classList.contains('hidden')){if(/^[0-9]$/.test(e.key))press(e.key);else if(e.key==='Backspace'){pin=pin.slice(0,-1);updateDots();}else if(e.key==='Enter')checkPin();}});
 if(role){document.getElementById('pinScreen').classList.add('hidden');document.getElementById('app').classList.remove('hidden');applyRole();}
-async function testConnection(){let out=document.getElementById('diagOut');out.textContent='Tesztelés...\nURL: /api/data';try{let res=await fetch('/api/data');let txt=await res.text();out.textContent='ÁLLAPOT: '+res.status+'\nVÁLASZ:\n'+txt.slice(0,1000)+'\n\n'+(res.ok?'✅ KÖZÖS TÁRHELY MŰKÖDIK!':'❌ HIBA - lásd README-VERCEL.md');}catch(e){out.textContent='❌ Hiba: '+e.message;}}
-async function refreshData(){document.getElementById('status').textContent='Betöltés...';try{let res=await fetch('/api/data');if(!res.ok)throw new Error('no function');let j=await res.json();columns=j.columns||columns;rows=j.rows||[];document.getElementById('status').textContent='✅ Közös Vercel tárhely';}catch(e){try{let local=JSON.parse(localStorage.getItem('frias_db')||'null');if(local){columns=local.columns;rows=local.rows;}document.getElementById('status').textContent='⚠️ Helyi tárolás (a Vercel Blob nincs bekapcsolva — lásd README-VERCEL)';}catch(_){}}
+async function switchDb(db){currentDb=db;document.getElementById('tab-fsdb').className='tab'+(db==='fsdb'?' active':'');document.getElementById('tab-db2').className='tab'+(db==='db2'?' active':'');document.getElementById('search').value='';sortKey='';await refreshData();}
+async function refreshData(){try{let res=await fetch('/api/data?db='+currentDb);if(!res.ok)throw new Error('no api');let j=await res.json();DBS[currentDb]={columns:j.columns||cur().columns,rows:j.rows||[]};}catch(e){try{let local=JSON.parse(localStorage.getItem('frias_db_'+currentDb)||'null');if(local){DBS[currentDb]=local;}}catch(_){}}
 render();}
-async function saveData(){document.getElementById('saveMsg').textContent='Mentés...';localStorage.setItem('frias_db',JSON.stringify({columns,rows}));try{let res=await fetch('/api/data',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({columns,rows})});if(res.ok){document.getElementById('saveMsg').textContent='✅ Elmentve a közös tárhelyre — mások frissítés után látják.';document.getElementById('status').textContent='✅ Közös Vercel tárhely';}else{document.getElementById('saveMsg').textContent='⚠️ Helyben elmentve, a közös mentés nem sikerült.';}}catch(e){document.getElementById('saveMsg').textContent='⚠️ Helyben elmentve, a közös mentés nem sikerült.';}}
-function getFiltered(){let q=document.getElementById('search').value.toLowerCase();let list=rows.filter(r=>Object.values(r).join(' ').toLowerCase().includes(q));if(sortKey){list=[...list].sort((a,b)=>String(a[sortKey]||'').localeCompare(String(b[sortKey]||''))*sortDir);}return list;}
-function render(){document.getElementById('countBadge').textContent=rows.length+' sor';let sc=document.getElementById('sortCol');let cur=sc.value;sc.innerHTML='<option value="">-- Nincs rendezés --</option>'+columns.map(c=>`<option ${c===cur?'selected':''}>${c}</option>`).join('');sortKey=sc.value;let list=getFiltered();let isAdmin=role==='admin';
-document.getElementById('thead').innerHTML='<th>#</th>'+columns.map(c=>`<th>${c}</th>`).join('')+(isAdmin?'<th>Művelet</th>':'');
-document.getElementById('tbody').innerHTML=list.map((r,idx)=>{let real=rows.indexOf(r);return `<tr><td>${idx+1}</td>`+columns.map(c=>`<td><input value="${(r[c]||'').replace(/"/g,'&quot;')}" onchange="editCell(${real},'${c}',this.value)"></td>`).join('')+(isAdmin?`<td><button class="danger" onclick="delRow(${real})">Törlés</button></td>`:'')+`</tr>`;}).join('');
+async function saveData(){localStorage.setItem('frias_db_'+currentDb,JSON.stringify(cur()));document.getElementById('saveMsg').textContent='Mentés...';try{let res=await fetch('/api/data?db='+currentDb,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cur())});document.getElementById('saveMsg').textContent=res.ok?'✅ Elmentve a közös tárhelyre — mások frissítés után látják.':'⚠️ Helyben elmentve.';}catch(e){document.getElementById('saveMsg').textContent='⚠️ Helyben elmentve.';}}
+function getFiltered(){let q=document.getElementById('search').value.toLowerCase();let list=cur().rows.filter(r=>Object.values(r).join(' ').toLowerCase().includes(q));if(sortKey){list=[...list].sort((a,b)=>String(a[sortKey]||'').localeCompare(String(b[sortKey]||''))*sortDir);}return list;}
+function render(){let c=cur();document.getElementById('countBadge').textContent=c.rows.length+' sor';let sc=document.getElementById('sortCol');let curSort=sc.value;sc.innerHTML='<option value="">-- Nincs rendezés --</option>'+c.columns.map(col=>`<option ${col===curSort?'selected':''}>${col}</option>`).join('');sortKey=sc.value;let list=getFiltered();let isAdmin=role==='admin';
+document.getElementById('thead').innerHTML='<th>#</th>'+c.columns.map(col=>`<th>${col}</th>`).join('')+(isAdmin?'<th>Művelet</th>':'');
+document.getElementById('tbody').innerHTML=list.map((r,idx)=>{let real=c.rows.indexOf(r);return `<tr><td>${idx+1}</td>`+c.columns.map(col=>`<td><input value="${(r[col]||'').replace(/"/g,'&quot;')}" onchange="editCell(${real},'${col}',this.value)"></td>`).join('')+(isAdmin?`<td><button class="danger" onclick="delRow(${real})">Törlés</button></td>`:'')+`</tr>`;}).join('');
 document.getElementById('emptyMsg').style.display=list.length?'none':'block';
-document.getElementById('newRowForm').innerHTML=columns.map(c=>`<div><label>${c}</label><input id="nr_${c}" placeholder="${c}"></div>`).join('');}
-function editCell(i,c,v){rows[i][c]=v;saveData();}
-async function addRow(){let o={};columns.forEach(c=>{let el=document.getElementById('nr_'+c);o[c]=el?el.value:'';});if(!Object.values(o).join('').trim())return alert('Tölts ki legalább egy mezőt!');rows.push(o);render();await saveData();}
-async function delRow(i){if(role!=='admin')return alert('Vendég PIN-nel nem lehet törölni!');if(confirm('Biztosan törlöd ezt a sort?')){rows.splice(i,1);render();await saveData();}}
-async function addColumn(){if(role!=='admin')return alert('Csak Admin adhat hozzá oszlopot!');let n=document.getElementById('newCol').value.trim();if(!n)return alert('Adj meg oszlopnevet!');columns.push(n);rows.forEach(r=>r[n]='');document.getElementById('newCol').value='';render();await saveData();}
-async function clearAll(){if(role!=='admin')return alert('Csak Admin törölhet!');if(confirm('Minden adatot törlünk?')){rows=[];render();await saveData();}}
-function exportCSV(){if(!rows.length)return alert('Nincs mit exportálni!');let csv=[columns.join(';')].concat(rows.map(r=>columns.map(c=>`"${String(r[c]||'').replace(/"/g,'""')}"`).join(';'))).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='FSDB.csv';a.click();}
+document.getElementById('newRowForm').innerHTML=c.columns.map(col=>`<div><label>${col}</label><input id="nr_${col}" placeholder="${col}"></div>`).join('');}
+function editCell(i,c,v){cur().rows[i][c]=v;saveData();}
+async function addRow(){let o={};cur().columns.forEach(col=>{let el=document.getElementById('nr_'+col);o[col]=el?el.value:'';});if(!Object.values(o).join('').trim())return alert('Tölts ki legalább egy mezőt!');cur().rows.push(o);render();await saveData();}
+async function delRow(i){if(role!=='admin')return alert('Vendég PIN-nel nem lehet törölni!');if(confirm('Biztosan törlöd ezt a sort?')){cur().rows.splice(i,1);render();await saveData();}}
+async function addColumn(){if(role!=='admin')return alert('Csak Admin adhat hozzá oszlopot!');let n=document.getElementById('newCol').value.trim();if(!n)return alert('Adj meg oszlopnevet!');cur().columns.push(n);cur().rows.forEach(r=>r[n]='');document.getElementById('newCol').value='';render();await saveData();}
+async function clearAll(){if(role!=='admin')return alert('Csak Admin törölhet!');if(confirm('Minden adatot törlünk ebből az adatbázisból?')){cur().rows=[];render();await saveData();}}
+function exportCSV(){let c=cur();if(!c.rows.length)return alert('Nincs mit exportálni!');let fname=currentDb==='db2'?'FSDB2.csv':'FSDB.csv';let csv=[c.columns.join(';')].concat(c.rows.map(r=>c.columns.map(col=>`"${String(r[col]||'').replace(/"/g,'""')}"`).join(';'))).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download=fname;a.click();}
 if(role){applyRole();refreshData();}else{render();}
 </script></body></html>
